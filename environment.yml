@@ -1,0 +1,11 @@
+name: recommender
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - flask=3.0.*
+  - pandas=2.2.*
+  - numpy=1.26.*
+  - scikit-learn=1.5.*
+  - scipy=1.11.*
+  - pytest=8.2.*

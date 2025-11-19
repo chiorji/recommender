@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="flex w-full justify-center text-2xl py-2">All Products</h2>
+<div class="flex justify-center gap-2 mt-4">
+  <input id="search-input" placeholder="Search products" class="w-full max-w-xl rounded-lg border border-slate-700 bg-panel px-3 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-green-500">
+  <button id="search-btn" class="rounded-lg bg-green-500 text-green-950 px-4 py-2 font-semibold hover:bg-green-400">Search</button>
+</div>
+<div id="search-status" class="small"></div>
+<div id="products-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-6 gap-x-8 mt-6">
+  {% for item in items %}
+  <a href="/products?q={{ item.stock_code }}" class="block">
+    <div class="rounded-xl bg-panel/80 ring-1 ring-slate-700 p-4 hover:ring-slate-600 hover:shadow-lg transition">
+      <div class="font-semibold">{{ item.description }}</div>
+      <div class="mt-3 flex items-center gap-2">
+        <span class="inline-flex items-center rounded-full bg-green-500/90 text-green-950 px-3 py-1 text-xs font-semibold">#{{ item.unit_price or '0.00' }}</span>
+        <span class="inline-flex items-center rounded-full bg-slate-800 px-3 py-1 text-xs"> {{ item.stock_code }} </span>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="mt-4 flex items-center justify-center gap-3">
+  <button id="prev-btn" class="rounded-lg bg-green-500 text-green-950 px-3 py-2 disabled:opacity-60">Prev</button>
+  <span id="page-info" class="text-xs text-slate-400"></span>
+  <button id="next-btn" class="rounded-lg bg-green-500 text-green-950 px-3 py-2 disabled:opacity-60">Next</button>
+</div>
+<script>
+  const grid = document.getElementById('products-grid');
+  const statusEl = document.getElementById('search-status');
+  const prevBtn = document.getElementById('prev-btn');
+  const nextBtn = document.getElementById('next-btn');
+  const pageInfo = document.getElementById('page-info');
+  const input = document.getElementById('search-input');
+  const state = { q: '', page: 1, page_size: 12 };
+  function render(items, meta) {
+    grid.innerHTML = '';
+    if (!items || items.length === 0) { statusEl.textContent = 'No products found'; } else { statusEl.textContent = ''; }
+    for (const it of items) {
+      const card = document.createElement('div');
+      card.className = 'rounded-xl bg-panel/80 ring-1 ring-slate-700 p-4 hover:ring-slate-600 hover:shadow-lg transition';
+      const title = document.createElement('div');
+      title.className = 'font-semibold';
+      title.textContent = it.description || 'product name';
+      const metaBox = document.createElement('div');
+      metaBox.className = 'mt-3 flex items-center gap-2';
+      const price = document.createElement('span');
+      price.className = 'inline-flex items-center rounded-full bg-green-500/90 text-green-950 px-3 py-1 text-xs font-semibold';
+      price.textContent = `#${it.unit_price ?? '0.00'}`;
+      const code = document.createElement('span');
+      code.className = 'inline-flex items-center rounded-full bg-slate-800 px-3 py-1 text-xs';
+      code.textContent = it.stock_code || '';
+      metaBox.appendChild(price); metaBox.appendChild(code);
+      card.appendChild(title); card.appendChild(metaBox);
+      grid.appendChild(card);
+    }
+    const pages = Math.max(1, Math.ceil((meta?.total || 0) / state.page_size));
+    pageInfo.textContent = `Page ${meta?.page || state.page} of ${pages}`;
+    prevBtn.disabled = !(meta?.has_prev);
+    nextBtn.disabled = !(meta?.has_next);
+  }
+  async function load() {
+    let url;
+    if (state.q) {
+      url = `/api/search?q=${encodeURIComponent(state.q)}&page=${state.page}&page_size=${state.page_size}`;
+    } else {
+      url = `/api/products?page=${state.page}&page_size=${state.page_size}`;
+    }
+    try {
+      const resp = await fetch(url);
+      const data = await resp.json();
+      render(data.items, data);
+    } catch (e) {
+      statusEl.textContent = 'Network error';
+    }
+  }
+  function debounce(fn, wait) { let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); }; }
+  document.getElementById('search-btn').addEventListener('click', () => { state.q = input.value.trim(); state.page = 1; load(); });
+  input.addEventListener('input', debounce(() => { state.q = input.value.trim(); state.page = 1; load(); }, 300));
+  prevBtn.addEventListener('click', () => { if (state.page > 1) { state.page -= 1; load(); } });
+  nextBtn.addEventListener('click', () => { state.page += 1; load(); });
+  load();
+</script>
+{% endblock %}
